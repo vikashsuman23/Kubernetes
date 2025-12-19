@@ -1,0 +1,121 @@
+Kubernetes Dashborad
+------------------------------------------
+
+Launch Amazon Linux 2023 , t3.micro
+
+Attach a IAM ROLE TE=EC2, Permisions = admin
+
+vi .bashrc
+export PATH=$PATH:/usr/local/bin/ # paste after fi
+
+
+source .bashrc
+
+ssh-keygen
+
+cp /root/.ssh/id_rsa.pub my-keypair.pub
+
+chmod 777 my-keypair.pub
+
+
+vi kops.sh
+
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+wget https://github.com/kubernetes/kops/releases/download/v1.32.0/kops-linux-amd64
+chmod +x kops-linux-amd64 kubectl
+mv kubectl /usr/local/bin/kubectl
+mv kops-linux-amd64 /usr/local/bin/kops
+aws s3api create-bucket --bucket vikki-kops-testbkt2310.k8s.local --region ap-south-1 --create-bucket-configuration LocationConstraint=ap-south-1
+aws s3api put-bucket-versioning --bucket vikki-kops-testbkt2310.k8s.local --region ap-south-1 --versioning-configuration Status=Enabled
+export KOPS_STATE_STORE=s3://vikki-kops-testbkt2310.k8s.local
+kops create cluster --name=vikki.k8s.local --zones=ap-south-1a,ap-south-1b --control-plane-count=1 --control-plane-size=t3.small --node-count=2 --node-size=t3.small --node-volume-size=20 --control-plane-volume-size=20 --ssh-public-key=my-keypair.pub --image=ami-02d26659fd82cf299 --networking=calico --topology=public
+kops update cluster --name vikki.k8s.local --yes --admin
+
+sh kops.sh
+
+export KOPS_STATE_STORE=s3://vikki-kops-testbkt2310.k8s.local
+kops validate cluster --wait 10m
+
+
+-- kops get cluster
+
+
+-- kubectl get nodes/no
+
+------------------------------------------------------------------------------------------------------------------------------------------------
+Deploy Kubernetes Dashboard (Official Manifest)
+
+-- kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/v2.7.0/aio/deploy/recommended.yaml
+
+Verify 
+
+--kubectl get pods -n kubernetes-dashboard
+
+Create Admin User 
+
+vi dashboard-admin.yaml
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: admin-user
+  namespace: kubernetes-dashboard
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: admin-user
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: admin-user
+  namespace: kubernetes-dashboard
+
+--kubectl apply -f dashboard-admin.yaml
+
+Get Login Token
+
+--kubectl -n kubernetes-dashboard create token admin-user
+
+
+
+eyJhbGciOiJSUzI1NiIsImtpZCI6IkJZMDhqOXc4bXdhdWJtU0RBU2Ezd1J1Y2JqeEVLQmdXNEE0Sl9QUzhSSmMifQ.eyJhdWQiOlsia3ViZXJuZXRlcy5zdmMuZGVmYXVsdCJdLCJleHAiOjE3NjYxNTY5MDgsImlhdCI6MTc2NjE1MzMwOCwiaXNzIjoiaHR0cHM6Ly9hcGkuaW50ZXJuYWwudmlra2kuazhzLmxvY2FsIiwianRpIjoiM2EwMzFkNTgtYzljOC00ZDBjLWIxMzUtOTllM2U5YTQ4NzU1Iiwia3ViZXJuZXRlcy5pbyI6eyJuYW1lc3BhY2UiOiJrdWJlcm5ldGVzLWRhc2hib2FyZCIsInNlcnZpY2VhY2NvdW50Ijp7Im5hbWUiOiJhZG1pbi11c2VyIiwidWlkIjoiNDlmN2VjZjAtN2NkYy00MWU5LWJmY2MtYTg1NWI5YTI3NzRiIn19LCJuYmYiOjE3NjYxNTMzMDgsInN1YiI6InN5c3RlbTpzZXJ2aWNlYWNjb3VudDprdWJlcm5ldGVzLWRhc2hib2FyZDphZG1pbi11c2VyIn0.Gzb10wXSUX_fF9_Cdy8dziUMNsc-1AgwZdcz_0UM4IepUlBtTlNZJuQVBk7KRdXdmFVRPUV6DKgvQAwuP8bf7ngC7u9ys2Sn9sH7VzC5cJJGn92wDzFZodE1cg0IESwArgTX8DEVbsaaFenHdjpgkKFNSAkZorFKQgiRvqdpGM7SsmRABas-p9c9jWC1m6-CB_HKloYMLGY218SeSu3lYnhGsPKaYrXdQ-QPDPF2zMYD4B9EMOoa5dfYZP35ZM5GHRMeDft3Q0iDbQF-agGNNxZeIKZbzDjEHie_PbFN4t6AIVGQAhigmPw-uTXX7d0x9xxwgoE4CVnX5YRw3Jt6tQ
+
+
+Access Dashoboard: 
+
+Port Forwarding (Best Practice)
+
+kubectl -n kubernetes-dashboard port-forward svc/kubernetes-dashboard 8443:443
+
+
+Connect : Windows Powershell in admininstrator
+
+ssh -i "C:\key\userkey.pem" ec2-user@publicip
+
+eg: ssh -i "C:\Users\vikas\.aws\vikki2310userkey.pem" ec2-user@13.232.147.13
+
+
+Open browser:
+
+https://localhost:8443
+
+paste token and sign-in
+
+
+
+-----------------------------------------------------------------------------------------------------
+
+
+Delete if it for practise purpose :
+
+export KOPS_STATE_STORE=s3://vikki-kops-testbkt2310.k8s.local
+
+kops delete cluster --name vikki.k8s.local --yes
+
+Delete S3 bucket 
+
+Terminate KOPS EC2
