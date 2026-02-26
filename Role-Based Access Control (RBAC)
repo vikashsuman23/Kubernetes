@@ -3,35 +3,39 @@ ImagePullPolicy & RBAC (User-Based + ServiceAccount-Based)
 This repository demonstrates:
 
 ✅ Kubernetes Image Pull Policy behavior
-
 ✅ Default image pull behavior
-
 ✅ Role-Based Access Control (RBAC)
-
 ✅ User-based RBAC using Client Certificates
-
 ✅ ServiceAccount-based RBAC
-
 ✅ Practical hands-on implementation
+
 
 📦 1️⃣ ImagePullPolicy in Kubernetes
 What is ImagePullPolicy?
 
 imagePullPolicy defines when Kubernetes should pull a container image from a container registry.
 
-🔹 Available Policies
-Policy	Meaning
-Always	Always pull image before starting container
-IfNotPresent	Pull only if image is not already on the node
-Never	Never pull; image must exist locally
-🔹 Default Behavior (Very Important)
+| Policy           | Meaning                                       |
+| ---------------- | --------------------------------------------- |
+| **Always**       | Always pull image before starting container   |
+| **IfNotPresent** | Pull only if image is not already on the node |
+| **Never**        | Never pull; image must exist locally          |
+
+
+Default Behavior (Very Important)
 
 If imagePullPolicy is not specified, Kubernetes decides based on the image tag:
 
-Image Tag	Default Policy
-:latest	Always
-Any other tag	IfNotPresent
-🔹 Example Pod Definition
+| Image Tag     | Default Policy |
+| ------------- | -------------- |
+| `:latest`     | `Always`       |
+| Any other tag | `IfNotPresent` |
+
+
+
+
+Example Pod Definition
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -41,121 +45,109 @@ spec:
   - name: nginx
     image: nginx:1.25
     imagePullPolicy: Always
-🔹 Scenario Behavior
-Scenario	Result
-Policy = Always	Pulls image every time
-Policy = IfNotPresent	Uses cached image
-Policy = Never + image missing	Pod fails
-🔐 2️⃣ Kubernetes Role-Based Access Control (RBAC)
+
+
+Scenario Behavior
+
+| Scenario                       | Result                 |
+| ------------------------------ | ---------------------- |
+| Policy = Always                | Pulls image every time |
+| Policy = IfNotPresent          | Uses cached image      |
+| Policy = Never + image missing | Pod fails              |
+
+
+
+
+2️⃣ Kubernetes Role-Based Access Control (RBAC)
 What is RBAC?
-
 Kubernetes RBAC (Role-Based Access Control) controls:
-
 Who can do WHAT on WHICH resources in WHICH scope
 
 🔑 Core RBAC Concepts
 1️⃣ Subject (WHO)
-
 User (Human)
-
 ServiceAccount (Applications, CI/CD)
 
 2️⃣ Resource (WHAT)
 
 Examples:
-
 pods
-
 services
-
 deployments
-
 configmaps
-
 secrets
-
 nodes
 
 3️⃣ Verb (ACTION)
 
 get
-
 list
-
 watch
-
 create
-
 update
-
 patch
-
 delete
 
 4️⃣ Scope (WHERE)
 
 Namespace Level
-
 Cluster Level
 
 🔹 RBAC Components
-Component	Scope	Purpose
-Role	Namespace	Permissions within namespace
-ClusterRole	Cluster	Permissions across cluster
-RoleBinding	Namespace	Bind Role → Subject
-ClusterRoleBinding	Cluster	Bind ClusterRole → Subject
-🔎 Authentication vs Authorization
+
+| Component              | Scope     | Purpose                      |
+| ---------------------- | --------- | ---------------------------- |
+| **Role**               | Namespace | Permissions within namespace |
+| **ClusterRole**        | Cluster   | Permissions across cluster   |
+| **RoleBinding**        | Namespace | Bind Role → Subject          |
+| **ClusterRoleBinding** | Cluster   | Bind ClusterRole → Subject   |
+
+Authentication vs Authorization
 
 Authentication → Who are you?
 
 OIDC
-
 Client Certificates
-
 IAM
-
 SSO
-
 OAuth
 
 Authorization → What can you do?
-
 Handled by Kubernetes RBAC
 
 👥 Users vs ServiceAccounts
 🔹 Users
 
 Represent humans
-
 Not stored inside Kubernetes
-
 Managed externally (OIDC / Certificates)
-
 No Kubernetes API object
 
 🔹 ServiceAccounts
 
 Used by applications
-
 Stored as Kubernetes objects
-
 Managed via API
-
 Used in Pods & CI/CD systems
+
+
+
+
 
 🧪 Practical 1️⃣ – User-Based RBAC (Client Certificate Method)
 🎯 Scenario
 
 Create a user dev-user who:
-
 Can only get and list pods
-
 Works only in development namespace
 
 Step 1: Create Namespace
+
 kubectl create ns development
 kubectl config set-context --current --namespace=development
+
 Step 2: Deploy Sample Application
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -173,15 +165,21 @@ spec:
       containers:
       - name: cont1
         image: trainerreyaz/mb-image:latest
+
 kubectl apply -f deploy.yml
 kubectl get pods
+
 Step 3: Generate Private Key
 openssl genrsa -out dev-user.key 2048
+
 Step 4: Generate CSR
 openssl req -new -key dev-user.key -out dev-user.csr -subj "/CN=dev-user/O=dev-group"
+
 Step 5: Base64 Encode CSR
 cat dev-user.csr | base64 | tr -d '\n'
+
 Step 6: Create Kubernetes CSR Resource
+
 apiVersion: certificates.k8s.io/v1
 kind: CertificateSigningRequest
 metadata:
@@ -192,13 +190,16 @@ spec:
   usages:
   - client auth
 kubectl apply -f csr.yml
+
 Step 7: Approve CSR
 kubectl certificate approve dev-user
 
 Extract Certificate:
 
 kubectl get csr dev-user -o jsonpath='{.status.certificate}' | base64 --decode > dev-user.crt
+
 Step 8: Add User to kubeconfig
+
 kubectl config set-credentials dev-user \
   --client-certificate=dev-user.crt \
   --client-key=dev-user.key
@@ -209,7 +210,9 @@ kubectl config set-context dev-user-context \
   --cluster=<your-cluster-name> \
   --namespace=development \
   --user=dev-user
+
 Step 9: Create Role
+
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -219,6 +222,7 @@ rules:
 - apiGroups: [""]
   resources: ["pods"]
   verbs: ["get", "list"]
+
 Step 10: Create RoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -233,6 +237,7 @@ roleRef:
   kind: Role
   name: pod-reader
   apiGroup: rbac.authorization.k8s.io
+
 Step 11: Test Access
 kubectl --context=dev-user-context get pods
 
@@ -243,22 +248,26 @@ kubectl --context=dev-user-context delete pod <pod-name>
 Expected result:
 
 Error: Forbidden
-🧪 Practical 2️⃣ – ServiceAccount RBAC
-🎯 Scenario
+
+
+
+Practical 2️⃣ – ServiceAccount RBAC
+
+
+Scenario
 
 Grant ServiceAccount jack permission to:
-
 get
-
 list
-
 watch
 
 Pods inside dev namespace
 
 Step 1: Create Namespace
+
 kubectl create ns dev
 kubectl config set-context --current --namespace=dev
+
 Step 2: Create ServiceAccount
 apiVersion: v1
 kind: ServiceAccount
@@ -266,6 +275,7 @@ metadata:
   name: jack
   namespace: dev
 kubectl apply -f serviceaccount.yml
+
 Step 3: Create Role
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -276,6 +286,7 @@ rules:
 - apiGroups: [""]
   resources: ["pods"]
   verbs: ["get", "list", "watch"]
+
 Step 4: Create RoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -290,6 +301,7 @@ roleRef:
   kind: Role
   name: dev-pod-reader
   apiGroup: rbac.authorization.k8s.io
+
 Step 5: Verify Permissions
 kubectl auth can-i list pods --namespace=dev --as=system:serviceaccount:dev:jack
 kubectl auth can-i create pods --namespace=dev --as=system:serviceaccount:dev:jack
@@ -299,6 +311,8 @@ Expected:
 list → yes
 
 create → no
+
+
 
 🧹 Cleanup
 kubectl delete rolebinding dev-user-binding -n development
