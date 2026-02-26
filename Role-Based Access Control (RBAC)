@@ -1,201 +1,165 @@
+ImagePullPolicy & RBAC (User-Based + ServiceAccount-Based)
 
-===============================
-Role-Based Access Control (RBAC)
-===============================
-Kubernetes RBAC (Role-Based Access Control) is the authorization system that controls who can do what on which resources in a Kubernetes cluster.
+This repository demonstrates:
 
+✅ Kubernetes Image Pull Policy behavior
+
+✅ Default image pull behavior
+
+✅ Role-Based Access Control (RBAC)
+
+✅ User-based RBAC using Client Certificates
+
+✅ ServiceAccount-based RBAC
+
+✅ Practical hands-on implementation
+
+📦 1️⃣ ImagePullPolicy in Kubernetes
+What is ImagePullPolicy?
+
+imagePullPolicy defines when Kubernetes should pull a container image from a container registry.
+
+🔹 Available Policies
+Policy	Meaning
+Always	Always pull image before starting container
+IfNotPresent	Pull only if image is not already on the node
+Never	Never pull; image must exist locally
+🔹 Default Behavior (Very Important)
+
+If imagePullPolicy is not specified, Kubernetes decides based on the image tag:
+
+Image Tag	Default Policy
+:latest	Always
+Any other tag	IfNotPresent
+🔹 Example Pod Definition
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-always
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.25
+    imagePullPolicy: Always
+🔹 Scenario Behavior
+Scenario	Result
+Policy = Always	Pulls image every time
+Policy = IfNotPresent	Uses cached image
+Policy = Never + image missing	Pod fails
+🔐 2️⃣ Kubernetes Role-Based Access Control (RBAC)
+What is RBAC?
+
+Kubernetes RBAC (Role-Based Access Control) controls:
+
+Who can do WHAT on WHICH resources in WHICH scope
 
 🔑 Core RBAC Concepts
---------------------
 1️⃣ Subject (WHO)
----------------
-User (human)
-ServiceAccount (apps, CI/CD)
+
+User (Human)
+
+ServiceAccount (Applications, CI/CD)
 
 2️⃣ Resource (WHAT)
------------------
+
 Examples:
---------
+
 pods
+
 services
+
 deployments
+
 configmaps
+
 secrets
+
 nodes
 
 3️⃣ Verb (ACTION)
----------------
+
 get
+
 list
+
 watch
+
 create
+
 update
+
 patch
+
 delete
 
 4️⃣ Scope (WHERE)
----------------
-Namespace level
-Cluster level
 
+Namespace Level
 
-| Component                    | Scope     | Purpose                        |
-| ---------------------- | --------- | ------------------------------ |
-| **Role**               | Namespace | Permissions within a namespace |
-| **ClusterRole**        | Cluster   | Permissions across cluster     |
-| **RoleBinding**        | Namespace | Bind Role → Subject            |
-| **ClusterRoleBinding** | Cluster   | Bind ClusterRole → Subject     |
+Cluster Level
 
+🔹 RBAC Components
+Component	Scope	Purpose
+Role	Namespace	Permissions within namespace
+ClusterRole	Cluster	Permissions across cluster
+RoleBinding	Namespace	Bind Role → Subject
+ClusterRoleBinding	Cluster	Bind ClusterRole → Subject
+🔎 Authentication vs Authorization
 
-User / ServiceAccount
-        ↓
-Role or ClusterRole
-        ↓
-RoleBinding / ClusterRoleBinding
+Authentication → Who are you?
 
+OIDC
 
+Client Certificates
 
-RBAC helps you define what actions (verbs like get, list, create, delete, etc.) can be performed on specific resources (like pods, services, deployments, etc.) within specific namespaces or across the cluster.
+IAM
 
-RBAC in Kubernetes allows you to define roles and permissions for users, groups, or service accounts. It consists of four main components:
+SSO
 
-Role: A set of permissions (rules) that are defined within a namespace. Roles are used to grant access to resources within a specific
------ namespace.
-RoleBinding: Grants the permissions defined in a Role to a user or service account within a specific namespace.
--------------
+OAuth
 
-ClusterRoles: Similar to roles, but apply across the entire cluster.
--------------
-ClusterRoleBindings: Associate cluster roles with users, groups, or service accounts across the entire cluster.
--------------------
+Authorization → What can you do?
 
-Authentication(who are you?) and Authorization (what can you do?)
+Handled by Kubernetes RBAC
 
-Authentication happens with either external providers like AD, IAM, SSO, OAuth , certificates , keys etc [if certs using kubeconfig]
-Authorization will be done on K8S using ROLES
+👥 Users vs ServiceAccounts
+🔹 Users
 
+Represent humans
 
-Users vs Service Accounts
-==========================
-Before setting up RBAC, it’s important to understand the Kubernetes user model. There are two ways to create “users” depending on the type of access that’s required:
+Not stored inside Kubernetes
 
-Kubernetes RBAC assigns permissions to:
----------------------------------
-Users (humans)
-ServiceAccounts
+Managed externally (OIDC / Certificates)
 
-User-based RBAC specifically focuses on human users, usually authenticated via:
------------------------------------------------------------
-Client certificates
-OIDC providers (Azure AD, Google, Okta, Oauth)
-OpenID Connect - OIDC
+No Kubernetes API object
 
-Users —
-------
-In Kubernetes, a User represents a human who authenticates to the cluster using an external service(OIDC or Client Certificates). 
-You can use private keys (the default method), a list of usernames and passwords, or an OAuth service such as Google Accounts. Users are not managed by Kubernetes; there is no API object for them so you can’t create them using Kubectl. You must make changes at the external service provider.
+🔹 ServiceAccounts
 
-Service Accounts —
--------------------
-Service Accounts are token values that can be used to grant access to namespaces in your cluster. 
-They’re designed for use by applications and system components. Unlike Users, Service Accounts are backed by Kubernetes objects and can be managed using the API.
+Used by applications
 
-In Kubernetes, users are not created inside the cluster like Linux users.
-Kubernetes does not store users — it only authorizes identities that come from outside (certs, tokens, OIDC, etc.).
+Stored as Kubernetes objects
 
-| Method                       | Common Use           |
-| ---------------------------- | -------------------- |
-| **Client certificate**       | Local clusters, labs |
-| **OIDC (Azure AD / Google)** | Production           |
-| **ServiceAccount**           | Applications, CI/CD  |
+Managed via API
 
+Used in Pods & CI/CD systems
 
-OIDC (OpenID Connect) is an identity layer built on top of OAuth 2.0 that lets applications verify who a user is and obtain basic profile information securely.
+🧪 Practical 1️⃣ – User-Based RBAC (Client Certificate Method)
+🎯 Scenario
 
-Think of it as:
+Create a user dev-user who:
 
-OAuth = authorization (what you can access)
-OIDC = authentication (who you are)
+Can only get and list pods
 
+Works only in development namespace
 
-2 Types of Practical's in RBAC
--------------------------------
-1. user-based RBAC in Kubernetes
-2. Service Account RBAC in Kubernetes
-
-
-1. user-based RBAC in Kubernetes
-------------------------------------
-
--- See another file for user-based RBAC in K8s and do practicals
-
-
-
-User-Based RBAC in Kubernetes - Client Certificate
------------------------------------------------------
-User-Based RBAC in Kubernetes means granting permissions to human users (not applications) so they can perform actions on cluster resources based on their identity.
-
-*.key → generated first (private key)
-
-*.csr → created using the key / Signing Request  [Certificate Signing Request (CSR)]
-
-*.crt → Certificate
-
--------------------------------------------------
-| Component   | Purpose                          |
-| ----------- | -------------------------------- |
-| CSR         | Request user authentication      |
-| Role        | Define permissions               |
-| RoleBinding | Link role to a user              |
-| Kubeconfig  | Store user credentials & context |
-
-
-| Component      | Description                                       |
-| -------------- | ------------------------------------------------- |
-| `dev-user.key` | Private key                                       |
-| `dev-user.csr` | Certificate Signing Request                       |
-| `dev-user.crt` | User certificate issued by K8s CA                 |
-| `kubeconfig`   | Lets user connect securely with restricted access |
-| `Role`         | Grants specific permissions in a namespace        |
-| `RoleBinding`  | Binds the user (CN) to the Role                   |
-
-
-
-Workflow
----------
-[Generate Private Key] ------> signs ------> [CSR] -----> sent to CA (verified or self signed)-----> [CRT issued]
-
-
-Certificate Signing Request (CSR)
-
-Delete if any existing ns called development
-
-Note: you should not be in same namespace if you want to delete. Move out of it to another namespace like default and delete
-
--- kubectl config set-context --current --namespace=default
--- kubectl delete namespace <namespace-name>
-
-
-Let’s say we have a Kubernetes namespace called “development” and we want to grant permissions to a user named “dev-user” to manage pods within that namespace.
-
-Create a namespace called development
----------------------------------
-
--- kubectl create ns development
-
--- kubectl config set-context --current --namespace=development
-
-Have some sample pods running in development namespace
---------------------------------------------------
-
-vi deploynew.yml
-
+Step 1: Create Namespace
+kubectl create ns development
+kubectl config set-context --current --namespace=development
+Step 2: Deploy Sample Application
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mb-deployment
-  labels:
-    app: bank
 spec:
   replicas: 4
   selector:
@@ -209,107 +173,43 @@ spec:
       containers:
       - name: cont1
         image: trainerreyaz/mb-image:latest
-
--- kubectl create -f deploynew.yml
-
--- kubectl get pods
-
-
-
-👤 Scenario
-------------
-You want to create a user dev-user who:
-
-Can only list and get pods
-
-Works only in the development namespace
-
-
-| Component      | Description                                       |
-| -------------- | ------------------------------------------------- |
-| `dev-user.key` | Private key                                       |
-| `dev-user.csr` | Certificate Signing Request                       |
-| `dev-user.crt` | User certificate issued by K8s CA                 |
-| `kubeconfig`   | Lets user connect securely with restricted access |
-| `Role`         | Grants specific permissions in a namespace        |
-| `RoleBinding`  | Binds the user (CN) to the Role                   |
-
-
-
-
-🔹 1. Create a Private Key and Certificate Signing Request (CSR)
-------------------------------------------------------------------
-
-openssl genrsa -out dev-user.key 2048   [To create a Private Key]
-
-openssl req -new -key dev-user.key -out dev-user.csr -subj "/CN=dev-user/O=dev-group"     [To create a CSR]
-
-🔹 2. Base64 Encode the CSR
-----------------------------
-
+kubectl apply -f deploy.yml
+kubectl get pods
+Step 3: Generate Private Key
+openssl genrsa -out dev-user.key 2048
+Step 4: Generate CSR
+openssl req -new -key dev-user.key -out dev-user.csr -subj "/CN=dev-user/O=dev-group"
+Step 5: Base64 Encode CSR
 cat dev-user.csr | base64 | tr -d '\n'
-
-it show the key
-
-LS0tLS1CRUdJTiBDRVJUSUZJQ0FURSBSRVFVRVNULS0tLS0KTUlJQ2JEQ0NBVlFDQVFBd0p6RVJNQThHQTFVRUF3d0laR1YyTFhWelpYSXhFakFRQmdOVkJBb01DV1JsZGkxbgpjbTkxY0RDQ0FTSXdEUVlKS29aSWh2Y05BUUVCQlFBRGdnRVBBRENDQVFvQ2dnRUJBTkNPdGJXOHZPSFExTGd0CkV6MlVzY0ZuQTVWVmhmLytJK3o5a3FyM21uNXNPakpvUDd4Nm1Wd1NodHFuckE2TkdlNXF0WWNFV1pUTWxlS3oKNHo2SGF0anJUNmoxZytTd0RkZkJLOFFxNlVQa2trV2xVb1FNdkhwbE1ETnMyaXV0ZUNydWV1T09DbkZmYm9rSApKZXY0TXp4L01VS2E1U2JnVjlKa0UyVXEyWGVGTnpHS2lPSUtpVExRM0E4ZTJqVUhScHJMRXlTRnhLL083bWhQCkcvejU3VjBMVzFuYnRWWWVQL0JXbndvSktOV1BYVnh2VCt0V2R2Z0k4UHllbUlWNHlHSGRtakhRR09HTzB2VmYKcytHaVN3K3BCVzNFUFlyUitueVFxbG15U0JyOVZmL3ozR1UzN09pSGl6UlhOUHZ2b1JWWnp0V1Z5UHVtNTgwbAo5RlBhZFFzQ0F3RUFBYUFBTUEwR0NTcUdTSWIzRFFFQkN3VUFBNElCQVFDRkw5b294ejhPb3N5VHlpQk5NVzF5ClVCamJVMnZ4NkRSYnQybkxFdm44M1E0alowWXJKMmIvSjJzTmlURmhoV29aYUNKWHpPR29ITjdMS3dwRUFvdFYKT1ZQSzl0TmJhL1RGd0hBc0J1OHRqalU3SFdpMU8vMFFRM0V5M2ZlWTBWTCtiejIwR1MwR3MzVll4a0xUNzhLcwpzdXhhRkR5a0toeVF2aU1Dd0M5c2VxSlNwTm5vMVk5ZEREaW5NRkxCeWRuNGI2TWtpTlUwcEtRaysvMnc3QThtCkYzUHJtWkM1Mi80WTROT1FCSkJGMW45YmlFNWhaMGNjQ0tOaWM5dW1tb0pzRjNqeU0wREpieWU1ZTBWZ1Jwa2IKVElTZ3h2cVF2QmhOUVNHOXNmUzB5c0J3QitjNUhQS08rQjhjcnBmNFdWdjdDOGhBMENaekI3eHZVbEJoTUhtMQotLS0tLUVORCBDRVJUSUZJQ0FURSBSRVFVRVNULS0tLS0K
-
-🔹 3. Create a Kubernetes CSR Resource
----------------------------------------
-
-vi csr.yml
-
+Step 6: Create Kubernetes CSR Resource
 apiVersion: certificates.k8s.io/v1
 kind: CertificateSigningRequest
 metadata:
   name: dev-user
 spec:
-  request: <base64_csr_output_here> HERE COPY ABOVE CODE
+  request: <BASE64_CSR>
   signerName: kubernetes.io/kube-apiserver-client
   usages:
-    - client auth
-
-kubectl create -f csr.yml
-
-🔹 4. Approve the CSR
---------------------
-
+  - client auth
+kubectl apply -f csr.yml
+Step 7: Approve CSR
 kubectl certificate approve dev-user
 
-Get the signed cert:
--------------------
+Extract Certificate:
 
 kubectl get csr dev-user -o jsonpath='{.status.certificate}' | base64 --decode > dev-user.crt
-
-
-Now you have:
--------------
-dev-user.key – Private key
-dev-user.crt – Signed certificate
-
-🔹 5. Add User to Kubeconfig
--------------------------------
-
+Step 8: Add User to kubeconfig
 kubectl config set-credentials dev-user \
   --client-certificate=dev-user.crt \
   --client-key=dev-user.key
 
-Then add a context:
+Create context:
 
 kubectl config set-context dev-user-context \
-  --cluster=reyaz.k8s.local \
+  --cluster=<your-cluster-name> \
   --namespace=development \
   --user=dev-user
-
-FYI: to get cluster name: 
--- kubectl config get-clusters
-
-
-🔹 6. Create Role & RoleBinding for the User
-----------------------------------------------
-
-vi role.yml
-
-# role.yaml
+Step 9: Create Role
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -319,9 +219,7 @@ rules:
 - apiGroups: [""]
   resources: ["pods"]
   verbs: ["get", "list"]
-
----
-# binding.yaml
+Step 10: Create RoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
@@ -335,91 +233,40 @@ roleRef:
   kind: Role
   name: pod-reader
   apiGroup: rbac.authorization.k8s.io
-
-
-
-kubectl apply -f role.yml
-
-🔹 7. Test the Access as dev-user
-------------------------------------
-
+Step 11: Test Access
 kubectl --context=dev-user-context get pods
 
-Try to delete:
--------------
-kubectl --context=dev-user-context delete pod ib-deployment-649699fd55-4qhhp
+Try deleting:
 
-you get forbidden
+kubectl --context=dev-user-context delete pod <pod-name>
 
+Expected result:
 
-If you want to do all these things in single shot . i have a script in GitHub -- setup-dev-user-rbac.sh
+Error: Forbidden
+🧪 Practical 2️⃣ – ServiceAccount RBAC
+🎯 Scenario
 
+Grant ServiceAccount jack permission to:
 
+get
 
+list
 
+watch
 
+Pods inside dev namespace
 
-
-
-
-
-chmod +x setup-dev-user-rbac.sh
-
-./setup-dev-user-rbac.sh
-
-set the context
----------------
-kubectl --context=dev-user-context get pods
-
-try deleting
-------------
-kubectl --context=dev-user-context delete pod <pod-name>   # should be forbidden
-
-
-Delete the users , role , rolebinding
-------------------------------------
-
-kubectl delete rolebinding dev-user-binding -n development
-kubectl delete role pod-reader -n development
-kubectl delete csr dev-user
-kubectl config delete-context dev-user-context
-kubectl config delete-user dev-user
-rm -f dev-user.key dev-user.crt dev-user.csr
-
-
-
-
-2. Service Account RBAC in Kubernetes
--------------------------------------
-
-Assume authentication has been done on the Kubernetes cluster by company with user jack, Let use give permissions to him to cluster only to get, list and watch
-
-Create a namespace in Kubernetes
-
--- kubectl create ns dev [use if already exits]
-
--- kubectl config set-context --current --namespace=dev
-
-First create a sample serviceaccount here in kubernetes called jack
-
-Create a Serviceaccount ---> Create a ROLE(give permissions) --->  Role Binding
-
-vi serviceaccount.yml
-
+Step 1: Create Namespace
+kubectl create ns dev
+kubectl config set-context --current --namespace=dev
+Step 2: Create ServiceAccount
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: jack
   namespace: dev
-
--- kubectl create -f serviceaccount.yml
-
---------------------------------------------------------------
-
-Create a Role within the dev namespace that allows the user jack to perform certain actions on pods:
-
-vi role.yml
-
+kubectl apply -f serviceaccount.yml
+Step 3: Create Role
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -429,49 +276,34 @@ rules:
 - apiGroups: [""]
   resources: ["pods"]
   verbs: ["get", "list", "watch"]
-
-
--- kubectl create -f role.yml
-
-Since pods belong to the core API group, we use apiGroups: [""]
-
-
-------------------------------------------------------------------
-
-Next, bind the pod-reader Role to a user or service account. For simplicity, we'll bind it to a service account named jack:
-
-This RoleBinding binds the pod-reader Role to the jack user, allowing that user to get, list, and watch pods in the dev namespace.
-
-vi rolebinding.yml
-
+Step 4: Create RoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: read-pods
   namespace: dev
 subjects:
-- kind: User
+- kind: ServiceAccount
   name: jack
-  apiGroup: rbac.authorization.k8s.io
+  namespace: dev
 roleRef:
   kind: Role
   name: dev-pod-reader
   apiGroup: rbac.authorization.k8s.io
+Step 5: Verify Permissions
+kubectl auth can-i list pods --namespace=dev --as=system:serviceaccount:dev:jack
+kubectl auth can-i create pods --namespace=dev --as=system:serviceaccount:dev:jack
 
+Expected:
 
--- kubectl create -f rolebinding.yml
+list → yes
 
+create → no
 
-Verifying Access
------------------
-To verify that the jack user has the correct permissions, you can impersonate the user using kubectl:
-
--- kubectl auth can-i list pods --namespace=dev --as=jack   [answer yes]
-
--- kubectl auth can-i create pods --namespace=dev --as=jack  [answer no]
-
-
--- kubectl get roles -n dev    [List all roles in a namespace:
-
-
--- kubectl describe rolebinding read-pods -n dev
+🧹 Cleanup
+kubectl delete rolebinding dev-user-binding -n development
+kubectl delete role pod-reader -n development
+kubectl delete csr dev-user
+kubectl config delete-context dev-user-context
+kubectl config delete-user dev-user
+rm -f dev-user.key dev-user.crt dev-user.csr
