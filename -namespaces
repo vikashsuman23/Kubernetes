@@ -1,0 +1,152 @@
+🚀 Kubernetes Namespaces – Deep Dive with Practical Commands
+📌 Why Namespaces?
+
+In real-world environments:
+
+Creating separate Kubernetes clusters for each team is expensive
+Instead, we create Namespaces inside a single cluster
+Each team gets its own isolated environment
+
+👉 Namespaces provide logical isolation within a cluster.
+
+🧠 What is a Namespace?
+
+A Namespace in Kubernetes is:
+A virtual cluster inside a Kubernetes cluster
+
+It provides:
+
+Resource isolation
+Logical separation
+Access control boundaries (via RBAC)
+Resource quota management
+
+🔒 Namespace Isolation
+
+Pods in one namespace cannot see pods in another namespace by default
+Each namespace manages its own:
+
+Pods
+Services
+Deployments
+ConfigMaps
+Secrets
+
+🏷️ Default Kubernetes Namespaces
+
+When you create a cluster, Kubernetes automatically creates some namespaces:
+
+| Namespace           | Purpose                                                     |
+| ------------------- | ----------------------------------------------------------- |
+| **default**         | Default workspace for objects                               |
+| **kube-system**     | System components (API server, scheduler, controller, etc.) |
+| **kube-public**     | Publicly accessible data                                    |
+| **kube-node-lease** | Node heartbeat & lease objects                              |
+
+📌 Important Note
+
+All Kubernetes core components run as Pods and are stored in:
+kube-system
+
+Examples:
+kube-apiserver
+kube-scheduler
+kube-controller-manager
+kube-proxy
+
+🔎 Basic Namespace Commands
+List all namespaces
+kubectl get namespaces
+kubectl get ns
+List pods in current namespace
+kubectl get pods
+
+By default, if no namespace is specified → it uses default.
+
+List pods from ALL namespaces
+kubectl get pods -A
+
+OR
+
+kubectl get pods --all-namespaces
+List pods from specific namespace
+kubectl get pods -n default
+kubectl get pods -n kube-system
+kubectl get pods -n kube-public
+kubectl get pods -n kube-node-lease
+
+
+🧪 Practical 1️⃣ – Creating and Working with Namespaces
+Step 1: Create a Namespace
+kubectl create namespace dev
+
+Verify:
+
+kubectl get ns
+
+Step 2: Check Current Namespace
+kubectl config view
+
+If no namespace is shown → you're in default.
+
+Step 3: Switch Namespace
+kubectl config set-context --current --namespace=dev
+
+Verify:
+
+kubectl config view
+
+Step 4: Create Pods in dev Namespace
+kubectl run dev1 --image=nginx
+kubectl run dev2 --image=nginx
+kubectl run dev3 --image=nginx
+
+List pods:
+
+kubectl get pods
+
+You will only see pods in dev.
+
+🧪 Practical 2️⃣ – Creating a Production Namespace
+
+Step 1: Create prod Namespace
+kubectl create namespace prod
+
+Step 2: Switch to prod Namespace
+kubectl config set-context --current --namespace=prod
+
+Verify:
+
+kubectl config view
+
+Step 3: Create Pods in prod
+kubectl run prod1 --image=nginx
+kubectl run prod2 --image=nginx
+kubectl run prod3 --image=nginx
+
+Check pods:
+
+kubectl get pods
+🔎 Viewing Pods Across Namespaces
+
+Even if you're in prod, you can check other namespaces:
+
+kubectl get pods -n default
+kubectl get pods -n dev
+kubectl get pods -n prod
+🗑️ Deleting Pods in Specific Namespaces
+
+Delete specific pod:
+
+kubectl delete pod dev1 -n dev
+kubectl delete pod prod1 -n prod
+
+Delete ALL pods in current namespace:
+
+kubectl delete pod --all
+
+Delete namespace completely:
+
+kubectl delete namespace <namespace-name>
+🧹 Cluster Deletion (If Using KOPS)
+kops delete cluster --name <cluster-name> --yes
