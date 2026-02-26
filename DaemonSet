@@ -1,0 +1,101 @@
+Kubernetes DaemonSet Guide
+📌 What is a DaemonSet?
+
+A DaemonSet ensures that one Pod runs on each node in a Kubernetes cluster.
+
+Whenever:
+A new node joins the cluster → A Pod is automatically created on that node.
+A node is removed → The corresponding Pod is automatically removed.
+
+✅ When to Use DaemonSet
+DaemonSets are typically used for system-level services, such as:
+
+📊 Monitoring agents (Prometheus Node Exporter)
+📝 Logging agents (Fluentd, Logstash)
+🌐 Networking components
+🔐 Security agents
+🔄 Node-level background services
+
+If you need exactly 1 Pod per 1 Node, use a DaemonSet.
+
+🔄 DaemonSet vs Deployment
+Deployment	DaemonSet
+| Deployment                     | DaemonSet                       |
+| ------------------------------ | ------------------------------- |
+| You define replicas            | Automatically 1 Pod per node    |
+| Used for application workloads | Used for node-level services    |
+| Scales manually                | Scales automatically with nodes |
+
+🚀 Practical Implementation
+
+Step 1: Delete Existing Deployment (If Any)
+
+kubectl get deploy
+kubectl delete deploy mobilebanking-rs
+kubectl get pods
+
+Step 2: Create a DaemonSet YAML File
+Create a file named daemon.yml
+
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: mb-daemon
+  labels:
+    app: bank
+spec:
+  selector:
+    matchLabels:
+      app: bank
+  template:
+    metadata:
+      labels:
+        app: bank
+    spec:
+      containers:
+      - name: cont1
+        image: trainerreyaz/mb-image:latest
+
+🔎 Important Notes:
+
+kind must be DaemonSet (capital D and S)
+No replicas field is required
+Kubernetes automatically creates 1 Pod per node
+
+Step 3: Create the DaemonSet
+kubectl create -f daemon.yml
+
+Step 4: Verify Pods
+kubectl get pods
+If your cluster has:
+2 nodes → You will see 2 pods
+3 nodes → You will see 3 pods
+Because:
+
+1 Node = 1 Pod
+
+📊 Check DaemonSet Status
+kubectl get daemonset
+Or short form:
+kubectl get ds
+Check in specific namespace:
+kubectl get daemonset --namespace=default
+
+🗑️ Delete DaemonSet
+
+Delete specific DaemonSet:
+kubectl delete daemonset mb-daemon --namespace=default
+
+Delete all DaemonSets in a namespace:
+kubectl delete daemonset --all --namespace=default
+
+Verify deletion:
+
+kubectl get daemonset
+🎯 Key Takeaways
+
+DaemonSet = 1 Pod per Node
+
+No need to define replicas
+Best for system-level background services
+Automatically adjusts when nodes are added or removed
